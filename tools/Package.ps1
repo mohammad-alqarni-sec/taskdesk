@@ -15,9 +15,10 @@ try {
     $version = [regex]::Match((Get-Content -Raw Cargo.toml), '(?m)^version = "([^"]+)"').Groups[1].Value
     $name = "TaskDesk-$version-win-x64"
     $folder = Join-Path $root "dist\$name"
-    New-Item -ItemType Directory -Force -Path "$folder\docs" | Out-Null
+    New-Item -ItemType Directory -Force -Path "$folder\docs\images" | Out-Null
     Copy-Item target\release\taskdesk.exe, tools\Install-TaskDesk.ps1, LICENSE, THIRD_PARTY_NOTICES.md $folder -Force
     Copy-Item docs\USER-GUIDE*.md, docs\CLI.md, docs\AI-INTEGRATION*.md "$folder\docs" -Force
+    Copy-Item docs\images\lang-*.svg "$folder\docs\images" -Force
     Compress-Archive -Path "$folder\*" -DestinationPath "$folder.zip" -Force
     Get-FileHash "$folder.zip", "$folder\taskdesk.exe" -Algorithm SHA256 |
         ForEach-Object { '{0}  {1}' -f $_.Hash.ToLower(), (Split-Path $_.Path -Leaf) } |
