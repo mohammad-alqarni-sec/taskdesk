@@ -32,6 +32,7 @@ socket, pipe, service or shared memory.
 | --- | --- |
 | `src/core` | Tasks, status rules, link validation, text direction, time. No Windows windows, no storage |
 | `src/store` | SQLite: schema and migrations, task operations, undo, settings, backup, export and import |
+| `src/assistants.rs` | Adds or removes the TaskDesk entry in the settings files of AI assistants, in place and only on request |
 | `src/platform` | Win32 wrappers: desktop detection, IPC, shortcut parsing, shell dialogs, monitors |
 | `src/monitor.rs` | Resident process |
 | `src/ui` | Widget: `layout` (pure geometry), `widget` (drawing and mouse), `flyout` and `views` (panels), `actions` (what each command does), `gfx`, `shadow`, `icons`, `edit` |
@@ -106,6 +107,8 @@ and `last-crash.txt` if a window process ever failed.
 
 - Links accept `http`, `https` and local paths. Programs and scripts can be linked but are only shown
   in their folder, never started. Links open only after a click.
+- Settings files of assistants belong to other programs. Only the TaskDesk entry is edited, the result is
+  compared with the original before it replaces the file, and a file that cannot be parsed is refused.
 - An imported file is fully validated before the first write.
 - Assistants cannot delete permanently, and cannot sign their changes as the user.
 - No administrator rights, network access, telemetry or automatic updates.

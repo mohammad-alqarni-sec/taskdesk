@@ -3,6 +3,7 @@
 
 use super::flyout::{Kind, View};
 use super::{App, Editing, enter};
+use crate::assistants::{self, Assistant};
 use crate::core::{Error, Link, LinkKind, NewTask, Patch, Priority, Status, links, time};
 use crate::platform::{ipc, shell, win};
 use crate::store::{Settings, backup, data_dir, settings::Mode, transfer};
@@ -77,6 +78,9 @@ pub enum Act {
     RecordHotkey,
     ResetPosition,
     Unlock,
+    Connect(Assistant, bool),
+    ConnectAll,
+    CopySetup,
     BackupNow,
     ShowBackups,
     AskRestoreBackup(PathBuf),
@@ -553,6 +557,15 @@ impl App {
                 s.position = None;
                 s.width = Settings::default().width;
             }),
+            Act::Connect(a, on) => self.connect(&[a], on),
+            Act::ConnectAll => {
+                let missing = assistants::list().into_iter().filter(|f| !f.connected);
+                self.connect(&missing.map(|f| f.assistant).collect::<Vec<_>>(), true);
+            }
+            Act::CopySetup => match assistants::setup_text().and_then(|t| win::copy_text(self.hwnd, &t)) {
+                Ok(()) => self.say("Setup copied", None),
+                Err(e) => self.fail(&e),
+            },
             Act::BackupNow => match self.store.backup(backup::Kind::Manual) {
                 Ok(_) => self.say("Backup saved", None),
                 Err(e) => self.fail(&e),
@@ -594,6 +607,25 @@ impl App {
                 }
                 None => self.exit(),
             },
+        }
+    }
+
+    fn connect(&mut self, which: &[Assistant], on: bool) {
+        let mut failed = None;
+        for a in which {
+            if let Err(e) = assistants::set(*a, on) {
+                failed = failed.or(Some(e));
+            }
+        }
+        if let Some(super::flyout::Flyout { view: View::Settings { assistants, .. }, .. }) = &mut self.flyout {
+            *assistants = assistants::list();
+        }
+        self.refresh_flyout();
+        match (failed, which) {
+            (Some(e), _) => self.fail(&e),
+            (None, [one]) if on => self.say(&format!("{} connected", one.title()), None),
+            (None, [one]) => self.say(&format!("{} disconnected", one.title()), None),
+            (None, _) => self.say("Assistants connected", None),
         }
     }
 

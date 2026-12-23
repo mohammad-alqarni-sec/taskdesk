@@ -8,6 +8,7 @@ import json
 import pathlib
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import traceback
@@ -277,6 +278,78 @@ def panels(exe, base):
         app.stop()
 
 
+def assistants(exe, base):
+    """The switches that connect AI assistants, on made-up settings files in a made-up home folder."""
+    home = base / "home مجلد"
+    roaming, local = home / "AppData/Roaming", home / "AppData/Local"
+    app_config = local / "Claude-Data/claude_test/claude_desktop_config.json"
+    files = {
+        home / ".claude.json": '{\n  "cost": 1.10e-7,\n  "mcpServers": {\n    "other": {"command": "x", "env": {"KEY": "keep"}}\n  },\n  "z": [1,2]\n}\n',
+        home / ".codex/config.toml": '# mine\nmodel = "m"   # why\n\n[mcp_servers.other]\ncommand = "npx"\n',
+        home / ".gemini/config/mcp_config.json": '{"mcpServers": {}}',
+        app_config: '{ // not plain JSON\n}',
+    }
+    for f, text in files.items():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(text.encode("utf8"))
+    roaming.mkdir(parents=True)
+    (home / ".cursor").mkdir()
+    app = new_app(exe, base, "assistants")
+    app.env.update(USERPROFILE=str(home), APPDATA=str(roaming), LOCALAPPDATA=str(local))
+    for name in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
+        app.env.pop(name, None)
+    app.start()
+    acts = lambda: [h["act"] for h in app.state()["flyout"]["hits"] if h["act"].startswith("Connect")]
+    read = lambda name: (home / name).read_text(encoding="utf8")
+
+    def click(act):
+        """Scrolls the panel until the control is inside it, then clicks it."""
+        f = app.state()["flyout"]
+        top = next(h["rect"][1] for h in f["hits"] if h["act"].startswith(act))
+        if top > (f["rect"][3] - f["rect"][1]) * 0.8:
+            for _ in range(3):
+                u.SendMessageW(f["hwnd"], 0x20A, (-120 & 0xFFFF) << 16, 0)
+        app.flyout_click(act)
+
+    try:
+        app.wait(app.visible, 40, "widget on screen")
+        app.button("Settings")
+        found = [f"Connect({n}, true)" for n in ("ClaudeCode", "ClaudeApp", "Codex", "Antigravity", "Cursor")]
+        check("only assistants on this computer are offered", acts() == ["ConnectAll", *found], acts())
+        click("Connect(Codex")
+        app.wait(lambda: "Connect(Codex, false)" in acts(), 5, "Codex switch on")
+        check("one click connects Codex", "[mcp_servers.taskdesk]" in read(".codex/config.toml"))
+        check("the rest of its settings stay as written", read(".codex/config.toml").startswith(files[home / ".codex/config.toml"]))
+        check("the others are untouched", all(f.read_bytes() == t.encode("utf8") for f, t in files.items() if f.name != "config.toml"))
+        click("Connect(Codex")
+        app.wait(lambda: "Connect(Codex, true)" in acts(), 5, "Codex switch off")
+        check("a second click disconnects and restores the file", read(".codex/config.toml") == files[home / ".codex/config.toml"])
+
+        text = answer(app, lambda: click("ConnectAll"), 2)
+        check("a file that is not understood is reported by name", "Claude app" in text, text)
+        app.wait(lambda: "Connect(Cursor, false)" in acts(), 15, "all connected")
+        on = [f"Connect({n}, false)" for n in ("ClaudeCode", "Codex", "Antigravity", "Cursor")]
+        check("Connect all connects every readable one", all(a in acts() for a in on), acts())
+        check("a file that is not understood stays as it was", app_config.read_bytes() == files[app_config].encode("utf8"))
+        claude = read(".claude.json")
+        entry = json.loads(claude)["mcpServers"]["taskdesk"]
+        check("the entry starts this program", entry == {"type": "stdio", "command": app.exe, "args": ["mcp"]}, entry)
+        check("Claude Code keeps its other settings", '"cost": 1.10e-7' in claude and '"KEY": "keep"' in claude and '"z": [1,2]' in claude)
+
+        def message(i, method, params):
+            return json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params}) + "\n"
+
+        hello = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "codex", "version": "1"}}
+        asks = message(1, "initialize", hello) + message(2, "tools/call", {"name": "add_task", "arguments": {"title": "From an assistant"}})
+        r = subprocess.run([entry["command"], *entry["args"]], env=app.env, input=asks.encode(), capture_output=True, timeout=30)
+        check("the saved entry really adds a task", titles(app, "todo") == ["From an assistant"], r.stdout[-200:])
+        app.wait(lambda: any(x["id"] == 1 for x in app.state()["rows"]), 5, "the task on the board")
+        check("the open board shows it", True)
+        check("no temporary files are left", not [p for p in home.rglob("*.tmp")])
+    finally:
+        app.stop()
+
+
 def large(exe, base):
     app = new_app(exe, base, "large")
     ops = [{"op": "add_task", "title": f"مهمة رقم {i}" if i % 2 else f"Task number {i}"} for i in range(400)]
@@ -497,7 +570,7 @@ def main():
     base = pathlib.Path(tempfile.mkdtemp(prefix="taskdesk-ui-"))
     copy = base / "taskdesk.exe"
     shutil.copyfile(exe, copy)
-    for test in (board, panels, acceptance, screens, clicks, large, recovery, damaged):
+    for test in (board, panels, assistants, acceptance, screens, clicks, large, recovery, damaged):
         if only and test.__name__ not in only:
             continue
         print(f"-- {test.__name__}", flush=True)

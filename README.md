@@ -21,7 +21,7 @@ TaskDesk shows your tasks when you see the desktop and gets out of the way when 
 
 ## Install
 
-1. Download `TaskDesk-0.1.0-win-x64.zip` from the [latest release](https://github.com/mohammad-alqarni-sec/taskdesk/releases/latest) and extract it.
+1. Download `TaskDesk-0.2.0-win-x64.zip` from the [latest release](https://github.com/mohammad-alqarni-sec/taskdesk/releases/latest) and extract it.
 2. Open PowerShell in that folder and run:
 
 ```powershell
@@ -42,7 +42,8 @@ It installs for your user only and needs no administrator rights. You can also r
 - **Search** across tasks, the archive and the trash.
 - **Arabic and English tasks.** The interface is in English, and Arabic text reads in its correct order.
 - **Undo and automatic backups**, with a copy kept for each of the last seven days that had changes.
-- **Command line and MCP**, so scripts and AI assistants can read and update your tasks.
+- **AI assistants in one click.** Settings connects Claude Code, the Claude app, Codex, Antigravity, GitHub Copilot, Cursor and Gemini CLI. Others can use the copied setup.
+- **Command line and MCP** for scripts and any other assistant.
 
 ![Dragging a task to another column](docs/images/drag.png)
 
@@ -89,7 +90,7 @@ taskdesk finish 12
 taskdesk summary --week
 ```
 
-`taskdesk mcp` starts a local MCP server for assistants such as Claude Code and Codex. Assistants cannot delete a task permanently or change tasks in your name.
+To connect an assistant, open Settings and turn on its switch under AI assistants, then restart it. It starts `taskdesk mcp`, a local MCP server, when it needs it. Assistants cannot delete a task permanently or change tasks in your name.
 
 ## Privacy
 

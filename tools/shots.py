@@ -43,6 +43,11 @@ def main():
     base = pathlib.Path(tempfile.mkdtemp(prefix="taskdesk-shots-"))
     shutil.copyfile(exe, base / "taskdesk.exe")
     app, ids = seeded(base / "taskdesk.exe", base / "data")
+    # A made-up home folder, so the pictures do not show which assistants this computer has.
+    home = base / "home"
+    for d in (".claude", ".codex", ".gemini/config", "AppData/Roaming", "AppData/Local"):
+        (home / d).mkdir(parents=True)
+    app.env.update(USERPROFILE=str(home), APPDATA=str(home / "AppData/Roaming"), LOCALAPPDATA=str(home / "AppData/Local"))
     app.start()
     try:
         app.wait(app.visible, 30)
@@ -68,6 +73,8 @@ def main():
         try:
             for button in ("Calendar", "Settings", "Search"):
                 app.button(button)
+                if button == "Settings":
+                    app.flyout_click("Connect(Codex")
                 back.shoot(app, out / f"{button.lower()}.png")
             app.flyout_click("Details(1)")
             back.shoot(app, out / "details.png")

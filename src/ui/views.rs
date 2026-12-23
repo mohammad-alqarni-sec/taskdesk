@@ -8,7 +8,7 @@ use super::gfx::{Align, Painter, Rect, Style};
 use super::icons::{self, Icon};
 use super::theme::*;
 use crate::core::{LinkKind, Priority, Status, Task, time};
-use crate::store::{Settings, backup, settings::Mode};
+use crate::store::{Settings, settings::Mode};
 
 const PAD: f32 = 16.0;
 
@@ -239,9 +239,7 @@ pub fn draw(ui: &mut Ui, app: &App, view: &View) {
         View::Search { filter, results } => search(ui, *filter, results, now),
         View::Calendar { year, month, day } => calendar(ui, &app.tasks, *year, *month, *day, now),
         View::Reminders => reminders(ui, &app.tasks, app.settings.reminders, app.settings.mode, now),
-        View::Settings { recording, hotkey_ok, autostart, backups } => {
-            settings(ui, &app.settings, *recording, *hotkey_ok, *autostart, backups.as_deref(), now);
-        }
+        View::Settings { .. } => settings(ui, &app.settings, view, now),
         View::Details(form) => details(ui, form, now),
     }
 }
@@ -422,15 +420,8 @@ fn reminders(ui: &mut Ui, tasks: &[Task], enabled: bool, mode: Mode, now: i64) {
     }
 }
 
-fn settings(
-    ui: &mut Ui,
-    s: &Settings,
-    recording: bool,
-    hotkey_ok: bool,
-    autostart: bool,
-    backups: Option<&[backup::Info]>,
-    now: i64,
-) {
+fn settings(ui: &mut Ui, s: &Settings, view: &View, now: i64) {
+    let View::Settings { recording, hotkey_ok, autostart, assistants, backups } = view else { return };
     ui.title = "Settings".into();
     ui.section("Visibility");
     ui.segments(vec![
@@ -449,8 +440,18 @@ fn settings(
             ui.note("Turn this off from the TaskDesk icon in the notification area.");
         }
     }
-    ui.toggle("Start with Windows", autostart, Act::Flag(Flag::Autostart));
+    ui.toggle("Start with Windows", *autostart, Act::Flag(Flag::Autostart));
     ui.toggle("Focus on In Progress", s.focus, Act::Flag(Flag::Focus));
+
+    ui.section("AI assistants");
+    if assistants.iter().any(|a| !a.connected) {
+        ui.button_row(vec![("Connect all", Act::ConnectAll)]);
+    }
+    for a in assistants {
+        ui.toggle(a.assistant.title(), a.connected, Act::Connect(a.assistant, !a.connected));
+    }
+    ui.button_row(vec![("Copy setup for another assistant", Act::CopySetup)]);
+    ui.note("A connected assistant can read, add and change your tasks, and sends what it reads to its provider. Restart it after connecting.");
 
     ui.section("Position and size");
     ui.toggle("Lock position", s.locked, Act::Flag(Flag::Locked));
@@ -473,10 +474,10 @@ fn settings(
     ui.toggle("Show Windows notifications", s.reminders, Act::Flag(Flag::Reminders));
     let r = ui.inner(32.0);
     ui.p.text("Quick add", BODY, Rect { w: 120.0, ..r }, TEXT);
-    let label = if recording { "Press the keys…" } else { &s.hotkey };
+    let label = if *recording { "Press the keys…" } else { &s.hotkey };
     ui.button(Rect::new(r.right() - 150.0, r.y + 2.0, 150.0, 28.0), label, Act::RecordHotkey);
     ui.y += 36.0;
-    if !hotkey_ok && s.mode != Mode::Manual {
+    if !*hotkey_ok && s.mode != Mode::Manual {
         ui.note("This shortcut is not active because another application uses it.");
     }
 

@@ -66,6 +66,10 @@ The icon near the clock can show the board, open Settings and exit completely.
 
 Link a file, a folder or a web address from the task menu. A link icon appears, and the link opens only when you click it. A linked program or script is never started. TaskDesk shows it in File Explorer instead. If a file was moved, use Relink in the details.
 
+## AI assistants
+
+In Settings, under AI assistants, one switch connects each assistant found on your computer. Restart the assistant afterwards. Details are in [AI integration](AI-INTEGRATION.md).
+
 ## Your data
 
 Everything is on your computer in this folder. Nothing is sent to the internet.

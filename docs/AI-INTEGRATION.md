@@ -6,7 +6,27 @@ Assistants such as Claude Code and Codex can read and change your tasks on your 
 
 The examples use the default installation path. Change it if you put the program elsewhere.
 
-## Option 1: command line
+## Option 1: one click
+
+Open Settings. Under AI assistants, turn on the switch of an assistant, or press Connect all. Then restart the assistant. The same switch disconnects it.
+
+| Assistant | Settings file that TaskDesk changes |
+| --- | --- |
+| Claude Code | `~/.claude.json` |
+| Claude app | `claude_desktop_config.json` in the app's data folder |
+| Codex | `~/.codex/config.toml` |
+| Antigravity | `~/.gemini/config/mcp_config.json` |
+| GitHub Copilot | `~/.copilot/mcp-config.json` |
+| Cursor | `~/.cursor/mcp.json` |
+| Gemini CLI | `~/.gemini/settings.json` |
+
+Only assistants found on this computer are listed. TaskDesk changes its own entry and leaves the rest of the file as it was. If it cannot understand a file, it says so and does not touch it.
+
+For any other assistant, press Copy setup for another assistant and paste the text into its MCP settings.
+
+The entry holds the place of `taskdesk.exe`. If you move the program, turn the switch on again.
+
+## Option 2: command line
 
 It needs no setup. Add this text to the instructions file your assistant reads: `CLAUDE.md` for Claude Code, `AGENTS.md` for Codex.
 
@@ -23,7 +43,7 @@ On exit code 4 read the task again before retrying. Permanent deletion is mine a
 
 All commands and exit codes are in the [command line reference](CLI.md).
 
-## Option 2: MCP
+## Option 3: MCP by command
 
 The assistant starts the process when it needs it, and the process ends with its session.
 

@@ -1,12 +1,15 @@
 //! Small helpers shared by every window.
 
-use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use crate::core::Result;
+use windows::Win32::Foundation::{GlobalFree, HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MONITORINFOEXW, MonitorFromPoint,
 };
+use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
 use windows::Win32::System::LibraryLoader::{
     GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
+use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VIRTUAL_KEY};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -167,5 +170,33 @@ pub fn enable_dark_menus() {
         const FORCE_DARK: i32 = 2;
         set(FORCE_DARK);
         flush();
+    }
+}
+
+/// Puts text on the clipboard.
+pub fn copy_text(owner: HWND, text: &str) -> Result<()> {
+    const CF_UNICODETEXT: u32 = 13;
+    let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
+    // SAFETY: the block is large enough for `wide`. After SetClipboardData succeeds it belongs to
+    // Windows; before that it is freed here.
+    unsafe {
+        let block = GlobalAlloc(GMEM_MOVEABLE, size_of_val(wide.as_slice()))?;
+        let to = GlobalLock(block).cast::<u16>();
+        if to.is_null() {
+            let _ = GlobalFree(Some(block));
+            return Err(windows::core::Error::from_thread().into());
+        }
+        to.copy_from_nonoverlapping(wide.as_ptr(), wide.len());
+        let _ = GlobalUnlock(block);
+        let set = OpenClipboard(Some(owner)).and_then(|()| {
+            let set =
+                EmptyClipboard().and_then(|()| SetClipboardData(CF_UNICODETEXT, Some(HANDLE(block.0))).map(|_| ()));
+            let _ = CloseClipboard();
+            set
+        });
+        if set.is_err() {
+            let _ = GlobalFree(Some(block));
+        }
+        Ok(set?)
     }
 }

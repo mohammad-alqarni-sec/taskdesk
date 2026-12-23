@@ -4,6 +4,7 @@
 //! * `--role ui|quick-add|monitor`: started by TaskDesk itself
 //! * anything else: the command line, including `mcp`
 
+mod assistants;
 mod cli;
 mod core;
 mod monitor;

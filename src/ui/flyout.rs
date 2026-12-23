@@ -8,6 +8,7 @@ use super::layout::{self, Button};
 use super::theme::PANEL;
 use super::views::{self, Ui};
 use super::{App, CLOSE_FLYOUT, enter};
+use crate::assistants;
 use crate::core::{Error, Event, Patch, Priority, Result, Task, time};
 use crate::platform::{
     hotkey::Hotkey,
@@ -55,10 +56,23 @@ pub struct Form {
 }
 
 pub enum View {
-    Search { filter: u8, results: Vec<Task> },
-    Calendar { year: i32, month: u32, day: (i32, u32, u32) },
+    Search {
+        filter: u8,
+        results: Vec<Task>,
+    },
+    Calendar {
+        year: i32,
+        month: u32,
+        day: (i32, u32, u32),
+    },
     Reminders,
-    Settings { recording: bool, hotkey_ok: bool, autostart: bool, backups: Option<Vec<backup::Info>> },
+    Settings {
+        recording: bool,
+        hotkey_ok: bool,
+        autostart: bool,
+        assistants: Vec<assistants::Found>,
+        backups: Option<Vec<backup::Info>>,
+    },
     Details(Box<Form>),
 }
 
@@ -146,6 +160,7 @@ impl App {
                 recording: false,
                 hotkey_ok: ipc::ask(Role::Monitor, ipc::QUERY_HOTKEY) == Some(1),
                 autostart: shell::autostart(),
+                assistants: assistants::list(),
                 backups: None,
             },
             Kind::Details => return,
